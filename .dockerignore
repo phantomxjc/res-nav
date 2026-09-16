@@ -1,0 +1,7 @@
+.git
+.gitignore
+.env
+res-nav.zip
+*.log
+.DS_Store
+ Thumbs.db

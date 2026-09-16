@@ -1,0 +1,63 @@
+# res-nav 一键部署
+# 用法：
+#   1) 复制 .env.example 为 .env 并按需修改
+#   2) docker compose up -d
+#   3) 浏览器打开 http://localhost:8080  （管理后台 /admin/login.php）
+# 说明：默认 AUTO_INSTALL=1，容器启动即自动建表并写入配置；
+#       若想自己走网页安装向导，把 .env 里 AUTO_INSTALL 改为 0，再访问 /install.php。
+
+services:
+  db:
+    image: mysql:8.0
+    container_name: resnav-db
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASS:-rootpass}
+      MYSQL_DATABASE: ${DB_NAME:-resnav}
+      MYSQL_USER: ${DB_USER:-resnav}
+      MYSQL_PASSWORD: ${DB_PASS:-resnav123}
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${DB_ROOT_PASS:-rootpass}"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  web:
+    build: .
+    container_name: resnav-web
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    environment:
+      DB_HOST: db
+      DB_NAME: ${DB_NAME:-resnav}
+      DB_USER: ${DB_USER:-resnav}
+      DB_PASS: ${DB_PASS:-resnav123}
+      ADMIN_USER: ${ADMIN_USER:-admin}
+      ADMIN_PASS: ${ADMIN_PASS:-admin123}
+      SITE_NAME: ${SITE_NAME:-我的资源站}
+      AUTO_INSTALL: ${AUTO_INSTALL:-1}
+    # 如需持久化用户上传的背景图，可取消下一行注释
+    # volumes:
+    #   - ./assets/bg:/var/www/html/assets/bg
+
+  phpmyadmin:
+    image: phpmyadmin:5
+    container_name: resnav-pma
+    restart: unless-stopped
+    depends_on:
+      - db
+    environment:
+      PMA_HOST: db
+      PMA_USER: root
+      PMA_PASSWORD: ${DB_ROOT_PASS:-rootpass}
+    ports:
+      - "${PMA_PORT:-8081}:80"
+
+volumes:
+  db_data:

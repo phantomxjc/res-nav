@@ -1,0 +1,134 @@
+# 资源站 PHP 项目（网盘导航 + 后台 + 付费解锁）
+
+一个轻量 PHP + MySQL 资源站系统，仿 WebStackPage 的左侧分类 + 右侧卡片布局，额外带：
+
+> **界面风格**：后台采用 lylme_spage 同款 Light Year Admin 模板（Bootstrap5 + MDI 图标 + 柔和卡片/表格），前台参考其质感重做（浅蓝白底、半透明白卡、圆角搜索框、左侧分类导航）。UI 资产在 `assets/admin/`，前台样式在 `assets/style.css`。**无任何授权验证逻辑**，可自由使用。
+
+- 左侧分类导航、右侧卡片式资源展示
+- 卡片展示：资源名称、介绍、网盘链接徽章（左下 / 右下布局）
+- **网盘链接自动识别**：粘贴网盘地址时自动判断是百度 / 夸克 / 阿里 / 123 / 蓝奏 / 天翼 / 迅雷 / 城通 / 飞猫 / 微云 / PikPak / 移动云盘 / OneDrive 等，多链接可并存
+- 后台管理：分类管理、资源上架/下架、订单管理、站点设置
+- 付费资源：免费资源点击直跳；付费资源先支付后解锁网盘链接
+- 支付：内置「易支付 EPay」集成（notify / return 回调 + 订单查询页）
+- 纯原生 PHP（无需 Composer / 框架），可部署到 InfinityFree
+
+---
+
+## 一、在 InfinityFree 上部署
+
+### 1. 建数据库
+登录 InfinityFree 控制台 → 进入你的主机 → **MySQL Databases**：
+- 创建一个数据库（记下 数据库名 / 用户名 / 密码 / 主机地址，形如 `sqlXXX.infinityfree.com`）
+
+### 2. 上传文件
+- 用在线文件管理器（File Manager）进到 `htdocs`（网站根目录）
+- 把本项目 **所有文件/文件夹** 上传进去（直接铺在 htdocs 下最省事；也可放 `htdocs/resnav/` 子目录，程序会自动适配路径）
+- 若用 FTP，连接信息在控制台的 FTP Accounts 里
+
+> **无需手动修改 `config.php`**：安装向导会在网页上收集数据库信息，并自动写回 `config.php`。
+
+### 3. 运行安装
+浏览器访问 `你的域名/install.php`（子目录则是 `你的域名/resnav/install.php`），在网页上填写：
+- **数据库主机 / 库名 / 用户名 / 密码**（即上一步在控制台创建数据库时分配的信息）
+- 管理员账号、密码
+- 勾选「导入示例数据」可快速看到效果
+- 点「开始安装」→ 建表、写入配置、自动跳转 → **务必删除 install.php**
+
+> 部署上线后，把 `config.php` 里的 `APP_DEBUG` 改为 `false`。
+
+---
+
+## 二、使用说明
+
+### 前台
+- 首页：`index.php`（左侧分类、右侧卡片、顶部搜索）
+- 免费资源：卡片上的网盘徽章直接打开分享页
+- 付费资源：徽章变为「购买后获取」，点击进入购买页 → 支付 → 凭订单号在 `mylink.php` 查看已购链接
+
+### 后台（`admin/`）
+- 登录：`admin/login.php`
+- 资源管理：上架 / 编辑 / 下架 / 删除；网盘链接每行一个，保存时**自动识别类型**
+- 分类管理：增删改、上下架、排序
+- 订单管理：查看订单、手动标记“已支付”（用于线下收款）
+- 站点设置：站点名、标语、易支付开关与密钥、改密码
+
+### 网盘自动识别规则
+粘贴的链接按域名识别，支持：百度网盘、夸克网盘、阿里云盘、123云盘、蓝奏云、天翼云盘、迅雷云盘、城通网盘、飞猫云盘、微云、PikPak、移动云盘、OneDrive、GitHub 等，其余归为「网盘链接」。
+
+---
+
+## 三、接入易支付（在线付费）
+
+在「站点设置 → 易支付配置」填写：
+- 支付网关地址（如 `https://pay.xxx.com`）
+- 商户 PID、商户 KEY
+- 打开开关
+
+支付走标准 EPay `submit.php` + MD5 签名：
+- 异步回调：`pay/notify.php`（以它为准入账）
+- 同步跳转：`pay/return.php`
+- 订单查询：`mylink.php`
+
+> 没有支付接口也能用：把付费资源当“联系站长”模式；或接入任意支持 EPay 协议的商户。
+
+---
+
+## 四、目录结构
+```
+res-nav/
+├── config.php              # 数据库配置（安装向导自动写入，无需手改）
+├── install.php             # 安装向导（装完删除）
+├── index.php               # 前台首页
+├── buy.php                 # 购买/免费展示页
+├── mylink.php              # 已购链接查询
+├── _free.php               # 免费资源展示模板
+├── assets/style.css        # 样式
+├── includes/
+│   ├── db.php              # PDO 连接 + 设置读取
+│   ├── functions.php       # 网盘识别 / CSRF / 工具函数
+│   └── epay.php           # 易支付表单与签名
+├── pay/                   # notify / return 回调
+└── admin/                 # 后台（登录/控制台/资源/分类/订单/设置）
+```
+
+## 五、安全提示
+- 安装后**删除 install.php**
+- 管理员密码请使用强密码
+- 正式运营请将 `APP_DEBUG` 设为 `false`
+
+---
+
+## 六、Docker 一键部署
+
+项目已内置 `Dockerfile` + `docker-compose.yml`，一条命令起整套（PHP + MySQL + 可选 phpMyAdmin）。
+
+### 快速开始
+```bash
+# 1. 准备环境变量（可选，不准备则用 .env.example 里的默认值）
+cp .env.example .env
+# 2. 启动（自动建表并写入配置，无需走网页安装）
+docker compose up -d
+# 3. 访问
+#    前台：http://localhost:8080
+#    后台：http://localhost:8080/admin/login.php   （默认 admin / admin123，请务必修改）
+#    数据库管理：http://localhost:8081  （phpMyAdmin）
+```
+
+### 自定义
+- 改端口 / 密码 / 站点名：编辑 `.env`（`WEB_PORT` / `DB_PASS` / `ADMIN_PASS` / `SITE_NAME` 等）。
+- 走网页安装向导（不用自动安装）：把 `.env` 里 `AUTO_INSTALL` 改为 `0`，再访问 `http://localhost:8080/install.php`。
+- 持久化上传的背景图：取消 `docker-compose.yml` 中 `web` 服务的 `./assets/bg` 挂载注释。
+- 上线后删除 `install.php`，并把配置里 `APP_DEBUG` 设为 `false`。
+
+### 镜像说明
+- 基础镜像 `php:8.2-apache`，已启用 `pdo_mysql` / `curl` / `mbstring`。
+- `docker/` 目录仅放容器启动用的 CLI 脚本，已在 Apache 层 `Require all denied` 禁止 HTTP 访问。
+- 数据库数据落在 `db_data` 卷，重建容器不丢数据。
+
+---
+
+## 七、开源与 GitHub
+
+- 仓库已配置 `.gitignore`，**不会提交** `config.php`（含真实数据库密码）、`.env`、`res-nav.zip`。
+- 发布前已做隐私核查：代码中无硬编码密钥 / Token / API Key（易支付密钥均在后台填写，不入库）。
+- 推送到你自己的 GitHub 仓库即可；做公开镜像时记得改默认管理员与数据库密码。
