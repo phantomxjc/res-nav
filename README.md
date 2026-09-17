@@ -132,3 +132,44 @@ docker compose up -d
 - 仓库已配置 `.gitignore`，**不会提交** `config.php`（含真实数据库密码）、`.env`、`res-nav.zip`。
 - 发布前已做隐私核查：代码中无硬编码密钥 / Token / API Key（易支付密钥均在后台填写，不入库）。
 - 推送到你自己的 GitHub 仓库即可；做公开镜像时记得改默认管理员与数据库密码。
+
+---
+
+## 八、推送即自动发布 Docker 镜像（GitHub Actions）
+
+本项目已内置 `.github/workflows/docker-publish.yml`。你**只要把代码 push 到 GitHub 的 `main` 分支**（或打 `v*` 标签），GitHub 会自动：
+
+1. 检出代码 → 用官方 `php:8.2-apache` 构建镜像；
+2. 同时构建 **linux/amd64 与 linux/arm64** 双架构（飞牛 NAS 等 ARM 设备也能直接跑）；
+3. 把镜像推送到 **GitHub Container Registry (GHCR)**，地址为：
+
+   ```
+   ghcr.io/<你的GitHub用户名>/res-nav:latest
+   ghcr.io/<你的GitHub用户名>/res-nav:sha-<提交短哈希>
+   ghcr.io/<你的GitHub用户名>/res-nav:<版本号>   # 仅打 v* 标签时
+   ```
+
+全程**不需要你配置任何密钥 / PAT**——登录用的是仓库自带的 `GITHUB_TOKEN`，权限 `packages: write` 已在工作流里声明。
+
+### 发布后怎么一键部署（任意机器）
+直接用发布版 compose 拉镜像，免去本地 build：
+
+```bash
+# 1) 把 docker-compose.prod.yml 里 web 的镜像名改成你自己的：
+#    ghcr.io/<你的GitHub用户名>/res-nav:latest
+#    （或在 .env 里写 RES_NAV_IMAGE=ghcr.io/<用户名>/res-nav:latest）
+# 2) 准备环境变量
+cp .env.example .env
+# 3) 一键拉起（自动建表，无需网页安装）
+docker compose -f docker-compose.prod.yml up -d
+# 4) 访问 http://localhost:8080
+```
+
+### 第一次发布后务必检查
+- **镜像可见性**：GHCR 新推送的包默认可能是「私有」。公开仓库建议在
+  GitHub → 头像 → Packages → `res-nav` → Settings → Change visibility 改为 **Public**，
+  否则别人 `docker pull` 会 403。
+- **改默认密码**：`.env` 里的 `ADMIN_PASS` / `DB_PASS` 上线前务必修改（默认值仅用于本地测试）。
+- **删除 install.php**：正式对外前删掉，并把 `APP_DEBUG` 设为 `false`。
+
+> 本地调试想自己 build 镜像（不走 GitHub）时，用原来的 `docker-compose.yml`（`build: .`）即可。

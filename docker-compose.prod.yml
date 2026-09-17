@@ -1,0 +1,68 @@
+# res-nav 发布版一键部署（拉取 GitHub Actions 自动构建的镜像，无需本地 build）
+#
+# 用法：
+#   1) 把下面 web 服务的镜像名替换成你自己的：
+#        ghcr.io/<你的GitHub用户名>/res-nav:latest
+#      或在同级目录建 .env 写入：RES_NAV_IMAGE=ghcr.io/<你的GitHub用户名>/res-nav:latest
+#   2) cp .env.example .env  并按需修改（数据库 / 管理员密码）
+#   3) docker compose -f docker-compose.prod.yml up -d
+#   4) 浏览器打开 http://localhost:8080
+#       前台：http://localhost:8080
+#       后台：http://localhost:8080/admin/login.php  （默认 admin / admin123，请务必修改）
+#       数据库管理：http://localhost:8081  （phpMyAdmin）
+#
+# 说明：镜像已在容器内烤入自动安装逻辑，首次启动会自动建表并写入 config.php，
+#       之后直接启动 Apache，无需走网页安装向导。
+
+services:
+  db:
+    image: mysql:8.0
+    container_name: resnav-db
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASS:-rootpass}
+      MYSQL_DATABASE: ${DB_NAME:-resnav}
+      MYSQL_USER: ${DB_USER:-resnav}
+      MYSQL_PASSWORD: ${DB_PASS:-resnav123}
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${DB_ROOT_PASS:-rootpass}"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  web:
+    image: ${RES_NAV_IMAGE:-ghcr.io/your-username/res-nav:latest}
+    container_name: resnav-web
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    environment:
+      DB_HOST: db
+      DB_NAME: ${DB_NAME:-resnav}
+      DB_USER: ${DB_USER:-resnav}
+      DB_PASS: ${DB_PASS:-resnav123}
+      ADMIN_USER: ${ADMIN_USER:-admin}
+      ADMIN_PASS: ${ADMIN_PASS:-admin123}
+      SITE_NAME: ${SITE_NAME:-我的资源站}
+      AUTO_INSTALL: ${AUTO_INSTALL:-1}
+
+  phpmyadmin:
+    image: phpmyadmin:5
+    container_name: resnav-pma
+    restart: unless-stopped
+    depends_on:
+      - db
+    environment:
+      PMA_HOST: db
+      PMA_USER: root
+      PMA_PASSWORD: ${DB_ROOT_PASS:-rootpass}
+    ports:
+      - "${PMA_PORT:-8081}:80"
+
+volumes:
+  db_data:
