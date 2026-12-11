@@ -173,3 +173,37 @@ docker compose -f docker-compose.prod.yml up -d
 - **删除 install.php**：正式对外前删掉，并把 `APP_DEBUG` 设为 `false`。
 
 > 本地调试想自己 build 镜像（不走 GitHub）时，用原来的 `docker-compose.yml`（`build: .`）即可。
+
+---
+
+## 九、从旧站迁移已有数据（重要）
+
+如果你是从另一个环境（如虚拟主机）搬过来、且旧站已有真实数据，**不要跳过这节**——默认自动安装会建空库并重置管理员和站点设置（背景、透明度、页脚等都会回到默认）。
+
+### 迁移步骤
+
+1. **旧站导出 SQL**：在旧站的数据库管理（phpMyAdmin）里选整个库 → 导出 → 格式选 SQL，勾选「添加 DROP TABLE / CREATE TABLE」和「包含数据」，得到 `dump.sql`。
+
+2. **先让新站跑一次自动安装**（生成 `config.php` 和表结构）：
+   ```bash
+   cp .env.example .env      # 按需改 DB_PASS / ADMIN_PASS 等
+   docker compose up -d
+   ```
+   等 `docker compose ps` 显示 web/db 都 healthy 再继续。
+
+3. **导入旧数据**（会覆盖自动安装建的空表和默认账号）：
+   ```bash
+   docker compose exec -T db mysql -uroot -p${DB_ROOT_PASS:-rootpass} ${DB_NAME:-resnav} < dump.sql
+   ```
+   导入后，旧站的**管理员账号密码、资源、分类、订单、站点设置全部还原**。
+
+4. **重启 web 让配置生效并清理**：
+   ```bash
+   docker compose restart web
+   # 确认正常后，删除公开可访问的 install.php（Docker 部署用不到它）
+   rm -f install.php
+   ```
+
+> **为什么先自动安装再导入？** `entrypoint.sh` 只在 `config.php` 不存在时才自动安装。先跑一次生成 `config.php`，之后导入旧数据就不会再被自动安装覆盖；如果反过来先导入再首次启动，自动安装里的 `DELETE FROM admins` 和默认 settings 会把你导入的账号和设置冲掉。
+
+> **只搬代码、不要旧数据**：直接 `cp .env.example .env && docker compose up -d` 即可，登录用 `.env` 里的 `ADMIN_USER` / `ADMIN_PASS`，上线前务必改掉默认密码。
