@@ -2,6 +2,11 @@
 # 基于官方 php:8.2-apache，内置 pdo_mysql / curl / mbstring
 FROM php:8.2-apache
 
+# 编译 curl / mbstring 扩展所需的系统开发库
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends libcurl4-openssl-dev libonig-dev \
+ && rm -rf /var/lib/apt/lists/*
+
 # PHP 扩展（应用用 PDO 连 MySQL；背景图用 curl 拉 Bing 每日一图）
 RUN docker-php-ext-install pdo pdo_mysql \
  && docker-php-ext-install curl mbstring
