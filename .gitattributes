@@ -1,0 +1,2 @@
+# 强制文本文件以 LF 换行，避免 Windows CRLF 在 Linux 容器里破坏 shell 脚本 / Dockerfile
+* text=auto eol=lf
