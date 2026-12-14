@@ -2,9 +2,10 @@
 # 基于官方 php:8.2-apache，内置 pdo_sqlite / curl / mbstring（SQLite 单文件库，无需 MySQL）
 FROM php:8.2-apache
 
-# 编译 curl / mbstring 扩展所需的系统开发库
+# 编译 pdo_sqlite / curl / mbstring 扩展所需的系统开发库
+# libsqlite3-dev 必须装：docker-php-ext-install pdo_sqlite 编译时要 pkg-config 的 sqlite3 包
 RUN apt-get update \
- && apt-get install -y --no-install-recommends libcurl4-openssl-dev libonig-dev \
+ && apt-get install -y --no-install-recommends libcurl4-openssl-dev libonig-dev libsqlite3-dev \
  && rm -rf /var/lib/apt/lists/*
 
 # PHP 扩展（应用用 PDO SQLite 单文件库；背景图用 curl 拉 Bing 每日一图）
