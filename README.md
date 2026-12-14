@@ -166,6 +166,36 @@ docker compose -f docker-compose.prod.yml up -d
 
 > 若你 fork 了仓库想用自己的镜像，在 `.env` 里把 `RES_NAV_IMAGE` 改成 `ghcr.io/<你的用户名>/res-nav:latest` 即可覆盖默认值。
 
+### 方式二：纯 docker run（不依赖 compose 文件）
+镜像本身不依赖 compose，把环境变量和卷直接写在命令里即可，效果完全一样：
+
+```bash
+docker run -d \
+  --name resnav-web \
+  --restart unless-stopped \
+  -p 8080:80 \
+  -e ADMIN_USER=admin \
+  -e ADMIN_PASS=改成强密码 \
+  -e SITE_NAME=我的资源站 \
+  -e AUTO_INSTALL=1 \
+  -v resnav_data:/var/www/html/data \
+  ghcr.io/phantomxjc/res-nav:latest
+```
+
+参数说明：
+- `-p 8080:80`：宿主 8080 → 容器 80；改左边数字即可换端口（如 `-p 9000:80`）。
+- `-v resnav_data:/var/www/html/data`：SQLite 数据库持久化到具名卷，删容器不丢数据，也可换成宿主目录 `-v /opt/resnav/data:/var/www/html/data`。
+- `ADMIN_PASS`：**首次启动生效**，务必改成强密码。
+- `AUTO_INSTALL=1`：首次启动自动建库建表 + 写 `config.php`。
+
+日常运维：
+```bash
+docker logs -f resnav-web        # 看日志
+docker restart resnav-web        # 重启
+docker pull ghcr.io/phantomxjc/res-nav:latest && docker rm -f resnav-web   # 更新镜像后需重建容器（数据卷保留）
+```
+> 注意：更新镜像后要 `docker rm -f` 再重新 `run`（同一容器名不能重复创建），数据卷 `resnav_data` 会自动挂回，数据不丢。嫌麻烦就用上面的 compose 方式，改镜像后一条 `up -d` 自动重建。
+
 ### 第一次发布后务必检查
 - **镜像可见性**：GHCR 新推送的包默认可能是「私有」。公开仓库建议在
   GitHub → 头像 → Packages → `res-nav` → Settings → Change visibility 改为 **Public**，
