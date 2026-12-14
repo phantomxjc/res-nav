@@ -8,7 +8,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $act = $_POST['act'] ?? '';
         $id  = intval($_POST['id'] ?? 0);
         if ($act === 'paid') {
-            db()->prepare("UPDATE orders SET status='paid', paid_at=NOW() WHERE id=? AND status<>'paid'")->execute([$id]);
+            db()->prepare("UPDATE orders SET status='paid', paid_at=datetime('now') WHERE id=? AND status<>'paid'")->execute([$id]);
             $msg = ['ok', '已标记为已支付（线下/手动确认）'];
         } elseif ($act === 'del') {
             db()->prepare('DELETE FROM orders WHERE id=?')->execute([$id]);

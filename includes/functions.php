@@ -147,45 +147,83 @@ function pan_detect($url) {
     return pan_identify($url);
 }
 
+/** 懒迁移：为旧库补详情页扩展字段（幂等，失败不影响主流程） */
+function ensure_resource_extras() {
+    static $done = false;
+    if ($done) return;
+    $defs = [
+        'size'      => "VARCHAR(60) DEFAULT ''",
+        'language'  => "VARCHAR(60) DEFAULT ''",
+        'os_env'    => "VARCHAR(120) DEFAULT ''",
+        'views'     => "INT DEFAULT 0",
+        'downloads' => "INT DEFAULT 0",
+        'updated_at'=> "VARCHAR(40) DEFAULT ''",
+    ];
+    foreach ($defs as $col => $def) {
+        try {
+            if (!table_has_col('resources', $col)) db()->exec("ALTER TABLE resources ADD COLUMN $col $def");
+        } catch (\Throwable $e) { /* 忽略：无权限时详情页优雅降级 */ }
+    }
+    $done = true;
+}
+
+/** 通用：表是否含某字段（SQLite 用 PRAGMA table_info） */
+function table_has_col($table, $col) {
+    static $cache = [];
+    $key = $table . '.' . $col;
+    if (array_key_exists($key, $cache)) return $cache[$key];
+    try {
+        $cols = db()->query('PRAGMA table_info(' . preg_replace('/[^a-z_]/','',$table) . ')')->fetchAll();
+        $found = false;
+        foreach ($cols as $c) { if ($c['name'] === $col) { $found = true; break; } }
+        $cache[$key] = $found;
+    } catch (\Throwable $e) {
+        $cache[$key] = false;
+    }
+    return $cache[$key];
+}
+
+/** resources 表是否含某个可选字段（详情页扩展字段，旧库兼容） */
+function res_has_col($col) {
+    return table_has_col('resources', $col);
+}
+
 /** resource_links 表是否含 code 字段（旧库兼容，避免 INSERT 报错） */
 function rl_has_code() {
-    static $cache = null;
-    if ($cache !== null) return $cache;
-    try {
-        $r = db()->query("SHOW COLUMNS FROM resource_links LIKE 'code'")->fetch();
-        $cache = !empty($r);
-    } catch (\Throwable $e) {
-        $cache = false;
-    }
-    return $cache;
+    return table_has_col('resource_links', 'code');
 }
 
 /** resources 表是否含 wechat_url 字段（旧库兼容：未迁移时优雅忽略公众号链接） */
 function res_has_wechat() {
-    static $cache = null;
-    if ($cache !== null) return $cache;
-    try {
-        $r = db()->query("SHOW COLUMNS FROM resources LIKE 'wechat_url'")->fetch();
-        $cache = !empty($r);
-    } catch (\Throwable $e) {
-        $cache = false;
-    }
-    return $cache;
+    return table_has_col('resources', 'wechat_url');
 }
 
-/** 写入单条设置（KV 表，重复则覆盖） */
+/** 写入单条设置（KV 表，重复则覆盖；SQLite 用 INSERT OR REPLACE） */
 function set_setting($k, $v) {
-    db()->prepare('INSERT INTO settings (k,v) VALUES (?,?) ON DUPLICATE KEY UPDATE v=VALUES(v)')
+    db()->prepare('INSERT OR REPLACE INTO settings (k,v) VALUES (?,?)')
         ->execute([$k, (string)$v]);
+}
+
+/** 表是否存在（SQLite 查 sqlite_master） */
+function table_exists($table) {
+    static $cache = [];
+    if (array_key_exists($table, $cache)) return $cache[$table];
+    try {
+        $st = db()->prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?");
+        $st->execute([$table]);
+        $cache[$table] = (bool)$st->fetchColumn();
+    } catch (\Throwable $e) {
+        $cache[$table] = false;
+    }
+    return $cache[$table];
 }
 
 /** 友链申请表：若库里没有则自动创建（兼容老站点未重装的情况，避免手动迁移） */
 function ensure_friendlinks() {
     try {
-        $r = db()->query("SHOW TABLES LIKE 'friend_links'")->fetch();
-        if (!$r) {
+        if (!table_exists('friend_links')) {
             db()->exec("CREATE TABLE IF NOT EXISTS friend_links (
-                id INT AUTO_INCREMENT PRIMARY KEY,
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
                 name VARCHAR(60) NOT NULL,
                 url VARCHAR(600) NOT NULL,
                 description VARCHAR(300) DEFAULT '',
@@ -193,7 +231,7 @@ function ensure_friendlinks() {
                 ip VARCHAR(45) DEFAULT '',
                 created_at DATETIME,
                 approved_at DATETIME NULL
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+            )");
         }
     } catch (\Throwable $e) {
         // 数据库未配置等情况，忽略（调用方已 try/catch）

@@ -37,7 +37,7 @@ function renderMylist($groupId, $groupName, $resources, $linksByRes, $color, $co
           <div class="lyr-inner" style="border-left-color:<?= $color ?>;">
             <div class="lyr-head">
               <span class="lyr-glyph" style="background:<?= $color ?>;"><?= e($glyph) ?></span>
-              <div class="lyr-title"><?= e($r['title']) ?></div>
+              <div class="lyr-title"><a href="detail.php?id=<?= intval($r['id']) ?>" title="查看详情"><?= e($r['title']) ?></a></div>
               <?php if ($paid): ?>
                 <span class="lyr-price">¥<?= e($r['price']) ?></span>
               <?php else: ?>

@@ -10,7 +10,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $act = $_POST['act'] ?? '';
         $id  = intval($_POST['id'] ?? 0);
         if ($act === 'approve') {
-            db()->prepare("UPDATE friend_links SET status='approved', approved_at=NOW() WHERE id=?")->execute([$id]);
+            db()->prepare("UPDATE friend_links SET status='approved', approved_at=datetime('now') WHERE id=?")->execute([$id]);
             $msg = ['ok', '已通过该友链，前台下拉即可看到'];
         } elseif ($act === 'reject') {
             db()->prepare("UPDATE friend_links SET status='rejected' WHERE id=?")->execute([$id]);

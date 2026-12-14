@@ -28,7 +28,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         require_once __DIR__ . '/includes/epay.php';
         $contact = trim($_POST['contact'] ?? '');
         $oid = date('YmdHis') . mt_rand(1000, 9999);
-        db()->prepare('INSERT INTO orders (id,resource_id,amount,contact,status,created_at) VALUES (?,?,?,?,?,NOW())')
+        db()->prepare("INSERT INTO orders (id,resource_id,amount,contact,status,created_at) VALUES (?,?,?,?,?,datetime('now'))")
             ->execute([$oid, $rid, $res['price'], $contact, 'unpaid']);
         // 自动跳转易支付
         $form = epay_build_form($oid, $res['price'], '资源：' . $res['title']);

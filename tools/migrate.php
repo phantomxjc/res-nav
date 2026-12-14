@@ -32,32 +32,28 @@ header('Content-Type: text/html; charset=UTF-8');
   try {
       $pdo = db();
 
-      // 1. 补 code 字段（MySQL 不支持 ADD COLUMN IF NOT EXISTS，先探测）
-      $has = $pdo->query("SHOW COLUMNS FROM resource_links LIKE 'code'")->fetch();
-      if ($has) {
+      // 1. 补 code 字段（SQLite 用 PRAGMA 探测）
+      if (table_has_col('resource_links', 'code')) {
           echo '<div class="notice ok">resource_links 已含 code 字段，跳过。</div>';
       } else {
-          $pdo->exec("ALTER TABLE resource_links ADD COLUMN code VARCHAR(32) NULL AFTER url");
+          $pdo->exec("ALTER TABLE resource_links ADD COLUMN code VARCHAR(32) NULL");
           echo '<div class="notice ok">已为 resource_links 添加 code 字段。</div>';
       }
 
       // 1.5 补 wechat_url 字段（公众号推文链接，新版本后台需要）
-      $hasWx = $pdo->query("SHOW COLUMNS FROM resources LIKE 'wechat_url'")->fetch();
-      if ($hasWx) {
+      if (table_has_col('resources', 'wechat_url')) {
           echo '<div class="notice ok">resources 已含 wechat_url 字段，跳过。</div>';
       } else {
-          $pdo->exec("ALTER TABLE resources ADD COLUMN wechat_url VARCHAR(600) NULL AFTER status");
+          $pdo->exec("ALTER TABLE resources ADD COLUMN wechat_url VARCHAR(600) NULL");
           echo '<div class="notice ok">已为 resources 添加 wechat_url 字段。</div>';
       }
 
-      // 2. 所有表统一转 utf8mb4
-      $tables = $pdo->query("SHOW TABLES")->fetchAll(PDO::FETCH_COLUMN);
-      $conv = 0;
-      foreach ($tables as $t) {
-          $pdo->exec("ALTER TABLE `$t` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
-          $conv++;
-      }
-      echo '<div class="notice ok">已将 ' . $conv . ' 张表统一转换为 utf8mb4。</div>';
+      // 1.6 补详情页扩展字段
+      ensure_resource_extras();
+      echo '<div class="notice ok">详情页扩展字段已检查/补齐。</div>';
+
+      // 2. SQLite 天然 UTF-8，无需转字符集
+      echo '<div class="notice ok">SQLite 数据库无需转换字符集（原生 UTF-8）。</div>';
 
       // 2.5 补齐「外观与背景」设置默认值（仅当缺失时补，绝不覆盖管理员已设的值）
       $newDefaults = [

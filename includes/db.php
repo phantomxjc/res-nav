@@ -6,32 +6,29 @@ $__cfgFile = __DIR__ . '/../config.php';
 if (is_file($__cfgFile)) {
     require_once $__cfgFile;
 }
-foreach (['DB_HOST' => '', 'DB_NAME' => '', 'DB_USER' => '', 'DB_PASS' => ''] as $__k => $__d) {
-    if (!defined($__k)) define($__k, $__d);
-}
+// SQLite：默认库文件放项目 data/ 目录（可用 config.php 的 DB_FILE 覆盖）
+if (!defined('DB_FILE')) define('DB_FILE', __DIR__ . '/../data/resnav.db');
 if (!defined('APP_DEBUG')) define('APP_DEBUG', false);
-unset($__cfgFile, $__k, $__d);
+unset($__cfgFile);
 
 function db() {
     static $pdo = null;
     if ($pdo === null) {
-        if (DB_HOST === '' || DB_NAME === '') {
-            // 未配置数据库：抛可捕获异常，交给调用方（如 install.php）引导安装
-            throw new RuntimeException('尚未配置数据库（config.php 为空），请先运行 install.php 完成安装。');
-        }
+        $file = DB_FILE;
+        $dir  = dirname($file);
+        if (!is_dir($dir)) { @mkdir($dir, 0775, true); }   // 目录不存在则尝试创建（需站点可写）
         try {
-            $pdo = new PDO(
-                'mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=utf8mb4',
-                DB_USER,
-                DB_PASS,
-                [
-                    PDO::ATTR_ERRMODE          => PDO::ERRMODE_EXCEPTION,
-                    PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-                    PDO::ATTR_EMULATE_PREPARES => false,
-                ]
-            );
+            $pdo = new PDO('sqlite:' . $file, null, null, [
+                PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+                PDO::ATTR_EMULATE_PREPARES   => false,
+            ]);
+            // WAL + 忙等待：高并发读不阻塞，写串行排队不报错（1000 次级并发足够）
+            $pdo->exec('PRAGMA journal_mode=WAL');
+            $pdo->exec('PRAGMA synchronous=NORMAL');
+            $pdo->exec('PRAGMA busy_timeout=10000');
+            $pdo->exec('PRAGMA foreign_keys=OFF');
         } catch (PDOException $e) {
-            // 改为抛异常，让 is_installed() 等调用方能优雅捕获，而不是整页白屏
             throw new PDOException('数据库连接失败：' . $e->getMessage());
         }
     }

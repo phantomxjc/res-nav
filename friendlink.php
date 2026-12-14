@@ -36,7 +36,7 @@ if (mb_strlen($desc, 'UTF-8') > 120) {
 
 // 基础防刷：同一 IP 60 秒内最多提交 3 条待审申请
 try {
-    $stmt = db()->prepare("SELECT COUNT(*) FROM friend_links WHERE status='pending' AND ip=? AND created_at > DATE_SUB(NOW(), INTERVAL 60 SECOND)");
+    $stmt = db()->prepare("SELECT COUNT(*) FROM friend_links WHERE status='pending' AND ip=? AND created_at > datetime('now','-60 seconds')");
     $stmt->execute([$ip]);
     if ((int)$stmt->fetchColumn() >= 3) {
         fl_json(false, '提交过于频繁，请稍后再试');
@@ -46,7 +46,7 @@ try {
 }
 
 try {
-    db()->prepare("INSERT INTO friend_links (name,url,description,status,ip,created_at) VALUES (?,?,?,'pending',?,NOW())")
+    db()->prepare("INSERT INTO friend_links (name,url,description,status,ip,created_at) VALUES (?,?,?,'pending',?,datetime('now'))")
         ->execute([$name, $url, $desc, $ip]);
 } catch (Exception $e) {
     fl_json(false, '提交失败，请稍后重试');

@@ -1,9 +1,14 @@
 # res-nav —— PHP 资源导航站 一键部署镜像
-# 基于官方 php:8.2-apache，内置 pdo_mysql / curl / mbstring
+# 基于官方 php:8.2-apache，内置 pdo_sqlite / curl / mbstring（SQLite 单文件库，无需 MySQL）
 FROM php:8.2-apache
 
-# PHP 扩展（应用用 PDO 连 MySQL；背景图用 curl 拉 Bing 每日一图）
-RUN docker-php-ext-install pdo pdo_mysql \
+# 编译 curl / mbstring 扩展所需的系统开发库
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends libcurl4-openssl-dev libonig-dev \
+ && rm -rf /var/lib/apt/lists/*
+
+# PHP 扩展（应用用 PDO SQLite 单文件库；背景图用 curl 拉 Bing 每日一图）
+RUN docker-php-ext-install pdo pdo_sqlite \
  && docker-php-ext-install curl mbstring
 
 # 允许 .htaccess（如后续需要重写规则）

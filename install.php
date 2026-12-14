@@ -5,11 +5,8 @@ session_start();
 if (is_file(__DIR__ . '/config.php')) {
     require __DIR__ . '/config.php';
 }
-foreach (['DB_HOST' => '', 'DB_NAME' => '', 'DB_USER' => '', 'DB_PASS' => ''] as $__k => $__d) {
-    if (!defined($__k)) define($__k, $__d);
-}
+if (!defined('DB_FILE')) define('DB_FILE', __DIR__ . '/data/resnav.db');
 if (!defined('APP_DEBUG')) define('APP_DEBUG', true);   // 安装阶段默认开调试，便于看到具体错误
-unset($__k, $__d);
 
 require __DIR__ . '/includes/functions.php';
 
@@ -32,30 +29,36 @@ $ok = false;
 
 $sql = [
     "CREATE TABLE IF NOT EXISTS categories (
-        id INT AUTO_INCREMENT PRIMARY KEY,
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
         name VARCHAR(50) NOT NULL,
         icon VARCHAR(50) DEFAULT 'mdi-folder-outline',
         sort INT DEFAULT 0,
         status TINYINT DEFAULT 1
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+    )",
     "CREATE TABLE IF NOT EXISTS resources (
-        id INT AUTO_INCREMENT PRIMARY KEY,
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
         cat_id INT NOT NULL DEFAULT 1,
         title VARCHAR(200) NOT NULL,
         description VARCHAR(1000) DEFAULT '',
         price DECIMAL(10,2) NOT NULL DEFAULT 0,
         status TINYINT DEFAULT 1,
         wechat_url VARCHAR(600) NULL,
-        created_at DATETIME
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        created_at DATETIME,
+        size VARCHAR(60) DEFAULT '',
+        language VARCHAR(60) DEFAULT '',
+        os_env VARCHAR(120) DEFAULT '',
+        views INT DEFAULT 0,
+        downloads INT DEFAULT 0,
+        updated_at VARCHAR(40) DEFAULT ''
+    )",
     "CREATE TABLE IF NOT EXISTS resource_links (
-        id INT AUTO_INCREMENT PRIMARY KEY,
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
         resource_id INT NOT NULL,
         pan_type VARCHAR(20),
         url VARCHAR(600) NOT NULL,
-        code VARCHAR(32) NULL,
-        KEY idx_res (resource_id)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        code VARCHAR(32) NULL
+    )",
+    "CREATE INDEX IF NOT EXISTS idx_res ON resource_links(resource_id)",
     "CREATE TABLE IF NOT EXISTS orders (
         id VARCHAR(32) PRIMARY KEY,
         resource_id INT NOT NULL,
@@ -65,16 +68,19 @@ $sql = [
         trade_no VARCHAR(64) DEFAULT '',
         created_at DATETIME,
         paid_at DATETIME NULL
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
-    "CREATE TABLE IF NOT EXISTS settings (\n        k VARCHAR(50) PRIMARY KEY,\n        v TEXT\n    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+    )",
+    "CREATE TABLE IF NOT EXISTS settings (
+        k VARCHAR(50) PRIMARY KEY,
+        v TEXT
+    )",
     "CREATE TABLE IF NOT EXISTS admins (
-        id INT AUTO_INCREMENT PRIMARY KEY,
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
         username VARCHAR(50) UNIQUE,
         password VARCHAR(255),
         created_at DATETIME
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+    )",
     "CREATE TABLE IF NOT EXISTS friend_links (
-        id INT AUTO_INCREMENT PRIMARY KEY,
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
         name VARCHAR(60) NOT NULL,
         url VARCHAR(600) NOT NULL,
         description VARCHAR(300) DEFAULT '',
@@ -82,48 +88,21 @@ $sql = [
         ip VARCHAR(45) DEFAULT '',
         created_at DATETIME,
         approved_at DATETIME NULL
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+    )",
 ];
 
 /**
- * 把安装时填写的数据库信息写回 config.php（无需手动改文件）
+ * 把 SQLite 库文件路径写回 config.php（无需手动改文件）
  */
-function write_config_db($host, $name, $user, $pass) {
+function write_config_db($dbFile) {
     $file = __DIR__ . '/config.php';
-
-    // 模板（用于首次创建，或文件为空/被破坏时重建）
-    $tpl = "<?php\n"
-         . "/**\n * 数据库配置（由 install.php 安装向导自动生成，也可手动修改）\n */\n"
-         . "define('DB_HOST', '');\ndefine('DB_NAME', '');\ndefine('DB_USER', '');\ndefine('DB_PASS', '');\n\n"
+    $content = "<?php\n"
+         . "/**\n * 数据库配置（由 install.php 安装向导自动生成，SQLite 单文件）\n */\n"
+         . "define('DB_FILE', " . var_export($dbFile, true) . ");\n\n"
          . "/** 调试模式：上线运行后请改为 false */\ndefine('APP_DEBUG', false);\n";
-
-    // 文件不存在 / 为空 / 缺少 DB_HOST 定义 → 按模板重建，避免正则替换静默失效
-    $needCreate = !is_file($file);
-    if (!$needCreate) {
-        $probe = @file_get_contents($file);
-        if ($probe === false || $probe === '' || strpos($probe, "define('DB_HOST'") === false) {
-            $needCreate = true;
-        }
-    }
-    if ($needCreate) {
-        if (@file_put_contents($file, $tpl) === false) return false;
-        @chmod($file, 0644);
-    }
-
-    if (!is_writable($file)) return false;
-    $c = file_get_contents($file);
-    $set = function ($key, $val) use (&$c) {
-        $c = preg_replace(
-            "/define\\('" . $key . "',\\s*'[^']*'\\)/",
-            "define('" . $key . "', " . var_export($val, true) . ")",
-            $c
-        );
-    };
-    $set('DB_HOST', $host);
-    $set('DB_NAME', $name);
-    $set('DB_USER', $user);
-    $set('DB_PASS', $pass);
-    return file_put_contents($file, $c) !== false;
+    if (@file_put_contents($file, $content) === false) return false;
+    @chmod($file, 0644);
+    return true;
 }
 
 function seed_sample($pdo) {
@@ -132,7 +111,7 @@ function seed_sample($pdo) {
     $cat->execute(['学习教程', 'mdi-book-open-page-variant-outline', 2]); $cid2 = $pdo->lastInsertId();
     $cat->execute(['影视资源', 'mdi-movie-open-outline', 3]); $cid3 = $pdo->lastInsertId();
 
-    $res = $pdo->prepare('INSERT INTO resources (cat_id,title,description,price,status,wechat_url,created_at) VALUES (?,?,?,?,?,?,NOW())');
+    $res = $pdo->prepare("INSERT INTO resources (cat_id,title,description,price,status,wechat_url,created_at) VALUES (?,?,?,?,?,?,datetime('now'))");
     $res->execute([$cid1, '示例免费资源：常用装机包', '这是一个免费示例，点击网盘即可直接跳转。', 0, 1, 'https://mp.weixin.qq.com/s/exampleDemo']);
     $rid1 = $pdo->lastInsertId();
     $res->execute([$cid2, '示例付费资源：进阶教程合集', '付费示例，需购买后才能获取网盘链接。', 9.90, 1, null]);
@@ -148,17 +127,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!csrf_check()) {
         $error = '表单校验失败，请重试。';
     } else {
-        $dbHost = trim($_POST['db_host'] ?? '');
-        $dbName = trim($_POST['db_name'] ?? '');
-        $dbUser = trim($_POST['db_user'] ?? '');
-        $dbPass = $_POST['db_pass'] ?? '';
+        // SQLite：库文件路径默认 data/resnav.db，不填则用默认
+        $dbFile = trim($_POST['db_path'] ?? '');
+        if ($dbFile === '') {
+            $dbFile = DB_FILE;                       // 默认绝对路径（基于 __DIR__）
+        } elseif ($dbFile[0] !== '/' && $dbFile[1] !== ':') {
+            $dbFile = __DIR__ . '/' . ltrim($dbFile, './');   // 相对路径转绝对路径
+        }
         $u = trim($_POST['username'] ?? '');
         $p = $_POST['password'] ?? '';
         $p2 = $_POST['password2'] ?? '';
 
-        if ($dbHost === '' || $dbName === '' || $dbUser === '') {
-            $error = '请填写完整的数据库信息。';
-        } elseif ($u === '' || strlen($u) < 3) {
+        if ($u === '' || strlen($u) < 3) {
             $error = '管理员账号至少 3 个字符。';
         } elseif (strlen($p) < 6) {
             $error = '管理员密码至少 6 位。';
@@ -166,17 +146,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $error = '两次输入的密码不一致。';
         } else {
             try {
-                // 用提交的信息连接（不依赖尚未更新的 config）
-                $pdo = new PDO(
-                    'mysql:host=' . $dbHost . ';dbname=' . $dbName . ';charset=utf8mb4',
-                    $dbUser,
-                    $dbPass,
-                    [
-                        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-                        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-                        PDO::ATTR_EMULATE_PREPARES => false,
-                    ]
-                );
+                $dir = dirname($dbFile);
+                if (!is_dir($dir)) @mkdir($dir, 0775, true);
+                $pdo = new PDO('sqlite:' . $dbFile, null, null, [
+                    PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+                    PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+                    PDO::ATTR_EMULATE_PREPARES => false,
+                ]);
+                $pdo->exec('PRAGMA journal_mode=WAL');
+                $pdo->exec('PRAGMA busy_timeout=10000');
 
                 foreach ($sql as $s) $pdo->exec($s);
 
@@ -196,20 +174,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'card_opacity'  => '0.72',
                     'side_opacity'  => '0.36',
                 ];
-                $ins = $pdo->prepare('INSERT INTO settings (k,v) VALUES (?,?) ON DUPLICATE KEY UPDATE v=VALUES(v)');
+                $ins = $pdo->prepare('INSERT OR REPLACE INTO settings (k,v) VALUES (?,?)');
                 foreach ($defaults as $k => $v) $ins->execute([$k, $v]);
 
                 $pdo->exec('DELETE FROM admins');
-                $pdo->prepare('INSERT INTO admins (username,password,created_at) VALUES (?,?,NOW())')
+                $pdo->prepare("INSERT INTO admins (username,password,created_at) VALUES (?,?,datetime('now'))")
                     ->execute([$u, password_hash($p, PASSWORD_DEFAULT)]);
 
                 if (!empty($_POST['sample'])) {
                     seed_sample($pdo);
                 }
 
-                // 把数据库信息写回 config.php
-                if (!write_config_db($dbHost, $dbName, $dbUser, $dbPass)) {
-                    throw new Exception('无法写入 config.php，请检查文件权限后手动修改数据库连接信息。');
+                // 把库文件路径写回 config.php
+                if (!write_config_db($dbFile)) {
+                    throw new Exception('无法写入 config.php，请检查站点目录是否可写。');
                 }
                 $ok = true;
             } catch (Exception $e) {
@@ -231,33 +209,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <div class="login-box">
     <h2 style="margin-top:0;color:#2563eb;">资源站安装向导</h2>
     <?php if ($ok): ?>
-        <div class="notice ok">安装成功！数据库信息已自动写入 config.php。</div>
+        <div class="notice ok">安装成功！SQLite 数据库已创建，路径已写入 config.php。</div>
         <p style="color:#475569;font-size:13px;">为安全起见，请手动删除本目录下的 <b>install.php</b> 文件。</p>
         <p><a class="btn" href="index.php">进入前台首页</a></p>
         <p style="margin-top:12px;"><a class="btn gray" href="admin/login.php">进入后台</a></p>
     <?php else: ?>
         <?php if ($error): ?><div class="notice err"><?= e($error) ?></div><?php endif; ?>
         <p style="font-size:13px;color:#64748b;line-height:1.6;">
-            请先在 InfinityFree 控制台 <b>MySQL Databases</b> 创建数据库，然后把分配的
-            主机 / 库名 / 用户名 / 密码填到下面。本向导会自动把它们写回 config.php。
+            本站使用 <b>SQLite 单文件数据库</b>，无需另建 MySQL。数据保存在 <b>data/resnav.db</b>，
+            请确保站点目录可写。一般保持默认即可，无需修改路径。
         </p>
         <form method="post">
             <?= csrf_field() ?>
             <div class="form-row">
-                <label>数据库主机</label>
-                <input name="db_host" required value="<?= e($_POST['db_host'] ?? 'localhost') ?>" placeholder="如 sql123.infinityfree.com">
-            </div>
-            <div class="form-row">
-                <label>数据库名</label>
-                <input name="db_name" required value="<?= e($_POST['db_name'] ?? '') ?>" placeholder="如 if0_12345678_resnav">
-            </div>
-            <div class="form-row">
-                <label>数据库用户名</label>
-                <input name="db_user" required value="<?= e($_POST['db_user'] ?? '') ?>">
-            </div>
-            <div class="form-row">
-                <label>数据库密码</label>
-                <input type="text" name="db_pass" value="<?= e($_POST['db_pass'] ?? '') ?>">
+                <label>数据库文件路径（选填，留空用默认 data/resnav.db）</label>
+                <input name="db_path" value="<?= e($_POST['db_path'] ?? '') ?>" placeholder="data/resnav.db（相对路径）或绝对路径">
             </div>
             <hr style="border:none;border-top:1px dashed #e2e8f0;margin:18px 0;">
             <div class="form-row">

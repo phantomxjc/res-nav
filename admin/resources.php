@@ -1,5 +1,6 @@
 <?php
 require __DIR__ . '/guard.php';
+ensure_resource_extras();   // 旧库自动补详情页字段
 
 $msg = '';
 $analyze = null;
@@ -35,6 +36,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'price'  => floatval($_POST['price'] ?? 0),
                 'status' => intval($_POST['status'] ?? 1),
                 'wechat' => $wxRaw,
+                'size'   => trim($_POST['size'] ?? ''),
+                'language' => trim($_POST['language'] ?? ''),
+                'os_env' => trim($_POST['os_env'] ?? ''),
             ];
         }
         elseif ($act === 'save') {
@@ -48,6 +52,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $wxRaw = trim($_POST['wechat_url'] ?? '');
             if ($wxRaw !== '' && !preg_match('~^https?://~i', $wxRaw)) $wxRaw = 'https://' . $wxRaw;
             $wechat = $wxRaw;
+            $size   = trim($_POST['size'] ?? '');
+            $lang   = trim($_POST['language'] ?? '');
+            $osEnv  = trim($_POST['os_env'] ?? '');
 
             // 资源名称留空时，尝试从粘贴的链接文案里自动提取（如「C盘清道夫v2.0.rar」）
             if ($title === '') {
@@ -65,22 +72,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 } else {
                     $pdo = db();
                     $useWx = res_has_wechat();
+                    $extras = [];                       // 详情页扩展字段（存在才写，旧库兼容）
+                    $extraMap = ['size'=>$size, 'language'=>$lang, 'os_env'=>$osEnv];
+                    foreach ($extraMap as $col => $val) if (res_has_col($col)) $extras[$col] = $val;
+                    $exCols = ''; $exPlace = ''; $exVals = [];
+                    foreach ($extras as $col => $val) { $exCols .= ",$col"; $exPlace .= ',?'; $exVals[] = $val; }
+                    $setEx = ''; foreach ($extras as $col => $val) { $setEx .= ",$col=?"; $exVals[] = $val; }
+
                     if ($id > 0) {
-                        if ($useWx) {
-                            $pdo->prepare('UPDATE resources SET cat_id=?,title=?,description=?,price=?,status=?,wechat_url=? WHERE id=?')
-                                ->execute([$cat_id, $title, $desc, $price, $status, $wechat ?: null, $id]);
-                        } else {
-                            $pdo->prepare('UPDATE resources SET cat_id=?,title=?,description=?,price=?,status=? WHERE id=?')
-                                ->execute([$cat_id, $title, $desc, $price, $status, $id]);
-                        }
+                        $params = [$cat_id, $title, $desc, $price, $status];
+                        $set = 'cat_id=?,title=?,description=?,price=?,status=?';
+                        if ($useWx) { $set .= ',wechat_url=?'; $params[] = $wechat ?: null; }
+                        if ($setEx !== '') { $set .= $setEx; $params = array_merge($params, array_slice($exVals, count($extras), count($extras))); }
+                        $params[] = $id;
+                        $pdo->prepare("UPDATE resources SET $set WHERE id=?")->execute($params);
                     } else {
-                        if ($useWx) {
-                            $pdo->prepare('INSERT INTO resources (cat_id,title,description,price,status,wechat_url,created_at) VALUES (?,?,?,?,?,?,NOW())')
-                                ->execute([$cat_id, $title, $desc, $price, $status, $wechat ?: null]);
-                        } else {
-                            $pdo->prepare('INSERT INTO resources (cat_id,title,description,price,status,created_at) VALUES (?,?,?,?,?,NOW())')
-                                ->execute([$cat_id, $title, $desc, $price, $status]);
-                        }
+                        $cols = 'cat_id,title,description,price,status'; $ph = '?,?,?,?,?';
+                        $vals = [$cat_id, $title, $desc, $price, $status];
+                        if ($useWx) { $cols .= ',wechat_url'; $ph .= ',?'; $vals[] = $wechat ?: null; }
+                        if ($exCols !== '') { $cols .= $exCols; $ph .= $exPlace; $vals = array_merge($vals, array_slice($exVals, 0, count($extras))); }
+                        $cols .= ',created_at'; $ph .= ",datetime('now')";
+                        $pdo->prepare("INSERT INTO resources ($cols) VALUES ($ph)")->execute($vals);
                         $id = $pdo->lastInsertId();
                     }
                     $pdo->prepare('DELETE FROM resource_links WHERE resource_id=?')->execute([$id]);
@@ -158,6 +170,11 @@ require __DIR__ . '/head.php';
           <input class="form-control" type="number" step="0.01" name="price" value="<?= e($analyze['price']) ?>">
         </div>
       </div>
+      <div class="row">
+        <div class="col-md-4 mb-3"><label class="form-label">大小（选填）</label><input class="form-control" name="size" value="<?= e($analyze['size'] ?? '') ?>" placeholder="如 3.1 MB"></div>
+        <div class="col-md-4 mb-3"><label class="form-label">语言（选填）</label><input class="form-control" name="language" value="<?= e($analyze['language'] ?? '简体中文') ?>"></div>
+        <div class="col-md-4 mb-3"><label class="form-label">运行环境（选填）</label><input class="form-control" name="os_env" value="<?= e($analyze['os_env'] ?? '') ?>" placeholder="如 Windows 7 及以上"></div>
+      </div>
       <div class="mb-3">
         <label class="form-label">资源介绍</label>
         <textarea class="form-control" name="description" rows="2" placeholder="一句话介绍这个资源"><?= e($analyze['desc']) ?></textarea>
@@ -217,6 +234,11 @@ require __DIR__ . '/head.php';
           <label class="form-label">价格（元，0=免费）</label>
           <input class="form-control" type="number" step="0.01" name="price" value="<?= e($edit['price'] ?? 0) ?>">
         </div>
+      </div>
+      <div class="row">
+        <div class="col-md-4 mb-3"><label class="form-label">大小（选填）</label><input class="form-control" name="size" value="<?= e($edit['size'] ?? '') ?>" placeholder="如 3.1 MB"></div>
+        <div class="col-md-4 mb-3"><label class="form-label">语言（选填）</label><input class="form-control" name="language" value="<?= e($edit['language'] ?? '') ?>"></div>
+        <div class="col-md-4 mb-3"><label class="form-label">运行环境（选填）</label><input class="form-control" name="os_env" value="<?= e($edit['os_env'] ?? '') ?>" placeholder="如 Windows 7 及以上"></div>
       </div>
       <div class="row">
         <div class="col-md-9 mb-3">

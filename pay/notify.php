@@ -24,7 +24,7 @@ if ($trade_status === 'TRADE_SUCCESS' && $out_trade_no !== '') {
         $st->execute([$out_trade_no]);
         $order = $st->fetch();
         if ($order && $order['status'] !== 'paid') {
-            db()->prepare("UPDATE orders SET status='paid', trade_no=?, paid_at=NOW() WHERE id=?")
+            db()->prepare("UPDATE orders SET status='paid', trade_no=?, paid_at=datetime('now') WHERE id=?")
                 ->execute([$trade_no, $out_trade_no]);
         }
         echo 'success';

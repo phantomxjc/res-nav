@@ -1,0 +1,154 @@
+/* ==========================================================================
+   bright.css —— 明亮目录风格（参考 soft.softxm.vip）
+   在 site.css 之后引入，仅做视觉覆盖；删掉 index.php 里对本文件的引用即可回退。
+   ========================================================================== */
+
+:root {
+  --br-blue: #4e6ef2;
+  --br-purple: #8b5cf6;
+  --br-ink: #1e293b;
+  --br-muted: #94a3b8;
+  --br-line: #eef0f6;
+}
+
+/* ---------- 背景：浅色渐变替代风景图 ---------- */
+html, body { background: linear-gradient(180deg, #f6f9ff 0%, #eef2ff 45%, #f3f0ff 100%) !important; }
+.rn-bg, .rn-bg-fade, .rn-bg-cover, .bottom-cover { display: none !important; }
+
+/* ---------- 顶部导航条 ---------- */
+.br-topbar {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 1400;
+  height: 62px; background: #fff; display: flex; align-items: center;
+  padding: 0 26px; gap: 12px; border-bottom: 1px solid var(--br-line);
+  box-shadow: 0 1px 6px rgba(30,41,59,.03);
+}
+.br-avatar {
+  width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0;
+  background: linear-gradient(135deg,#ffd9c0,#ffb98a);
+  display: flex; align-items: center; justify-content: center; font-size: 19px;
+}
+.br-brand { font-size: 19px; font-weight: 800; color: var(--br-ink); letter-spacing: .5px; white-space: nowrap; }
+.br-tag { font-size: 11px; color: #16a34a; background: #e8f8ee; border: 1px solid #bfe9cd; padding: 2px 7px; border-radius: 5px; font-weight: 600; }
+.br-spacer { flex: 1; }
+.br-link { font-size: 13.5px; color: #475569; padding: 8px 12px; border-radius: 8px; white-space: nowrap; }
+.br-link.hot { color: #ff5a1f; font-weight: 700; }
+.br-link:hover { background: #f1f5ff; }
+.br-search { display: flex; align-items: center; height: 36px; width: 240px; border: 1px solid #e2e8f0; border-radius: 9px; background: #f8fafc; overflow: hidden; }
+.br-search .mdi { color: #94a3b8; padding-left: 10px; font-size: 15px; }
+.br-search input { flex: 1; border: none; outline: none; background: transparent; padding: 0 10px; font-size: 13px; color: #334155; min-width: 0; }
+.br-search-btn { height: 36px; padding: 0 18px; border: none; border-radius: 9px; background: var(--br-blue); color: #fff; font-size: 13.5px; font-weight: 700; cursor: pointer; }
+
+/* ---------- 主体布局：给顶栏留出空间 ---------- */
+.rn-app { padding-top: 62px; }
+
+/* ---------- 左侧分类索引 ---------- */
+.rn-side {
+  top: 76px !important; bottom: auto; height: calc(100vh - 92px);
+  width: 210px !important;
+  background: #fff !important;
+  border: 1px solid var(--br-line) !important;
+  border-radius: 14px !important;
+  box-shadow: 0 4px 20px rgba(78,110,242,.06) !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  padding: 16px 12px !important;
+}
+.rn-side::before { display: none !important; }
+.rn-brand-name { color: var(--br-ink) !important; font-size: 17px !important; }
+.rn-logo svg path:first-child { fill: var(--br-blue) !important; }
+.rn-side .rn-search { background: #f8fafc !important; border: 1px solid #e2e8f0 !important; }
+.rn-nav-label { color: #94a3b8 !important; font-size: 12px !important; letter-spacing: 1px !important; }
+.rn-nav-label::after { content: " Index"; color: #64748b; font-weight: 700; }
+
+.rn-nav { counter-reset: brcat; gap: 2px !important; }
+.rn-cat {
+  counter-increment: brcat;
+  color: #475569 !important; font-size: 13.5px !important;
+  padding: 8px 10px !important; border-radius: 9px !important;
+  background: transparent !important; box-shadow: none !important;
+}
+.rn-cat .rn-cat-name::before {
+  content: counter(brcat, decimal-leading-zero);
+  font-size: 10px; color: #bac4d6; font-weight: 700; margin-right: 8px;
+  font-family: 'Microsoft YaHei', sans-serif;
+}
+.rn-cat.active { background: linear-gradient(135deg,#eef2ff,#e6ecff) !important; color: var(--br-blue) !important; box-shadow: none !important; }
+.rn-cat.active .rn-cat-name::before { color: var(--br-blue); }
+.rn-cat.active .rn-cat-name .mdi { color: var(--br-blue) !important; }
+.rn-cat.active .rn-cat-count { background: rgba(78,110,242,.15) !important; color: var(--br-blue) !important; }
+.rn-cat .rn-cat-name .mdi { font-size: 15px !important; }
+.rn-cat-count { background: transparent !important; color: #a3adc2 !important; font-size: 11px !important; padding: 0 !important; }
+
+/* ---------- 右侧内容区 ---------- */
+.rn-main { margin-left: 210px !important; padding: 20px 26px 40px !important; background: transparent !important; }
+.rn-topbar { padding: 10px 6px 22px !important; }
+.rn-page-title {
+  font-size: 38px !important; font-weight: 900 !important; letter-spacing: 2px;
+  background: none !important; -webkit-background-clip: border-box !important; background-clip: border-box !important;
+  color: var(--br-ink) !important;
+}
+.rn-sub { color: #8a97ad !important; font-size: 13.5px !important; letter-spacing: 1px !important; }
+
+/* ---------- 分类区块（白色卡片） ---------- */
+.mylist.lyr-grid {
+  background: #fff !important;
+  border: 1px solid var(--br-line) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 4px 24px rgba(78,110,242,.05) !important;
+  padding: 20px 22px 24px !important;
+  margin-bottom: 18px !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+}
+.mylist.lyr-grid > li.title {
+  grid-column: 1 / -1 !important;
+  font-size: 20px !important; font-weight: 800 !important; color: var(--br-ink) !important;
+  height: auto !important; padding: 0 0 14px !important; margin: 0 0 14px !important;
+  border-bottom: 1px dashed var(--br-line) !important; border-left: none !important;
+  background: transparent !important;
+}
+.mylist.lyr-grid > li.title .lyr-title-dot { width: 4px !important; height: 15px !important; border-radius: 2px !important; margin-right: 10px !important; }
+.mylist.lyr-grid > li.title .lyr-title-count { background: #f1f5ff !important; color: #64748b !important; font-size: 12px !important; }
+
+/* ---------- 胶囊卡片 ---------- */
+.lyr-card { min-width: 0 !important; }
+.lyr-inner {
+  background: #fbfcff !important; border: 1px solid #eef1f8 !important;
+  border-left: 1px solid #eef1f8 !important; border-radius: 10px !important;
+  padding: 9px 11px !important; box-shadow: none !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  flex-direction: row !important; align-items: center !important; gap: 10px !important;
+}
+.lyr-card:hover .lyr-inner { background: #f5f8ff !important; border-color: #c9d6ff !important; box-shadow: 0 6px 18px rgba(78,110,242,.10) !important; }
+.lyr-head { margin-bottom: 0 !important; gap: 10px !important; flex: 1; min-width: 0; }
+.lyr-glyph { width: 36px !important; height: 36px !important; border-radius: 9px !important; font-size: 17px !important; }
+.lyr-title { font-size: 13.5px !important; font-weight: 600 !important; color: #334155 !important; }
+.lyr-title a { color: inherit !important; }
+.lyr-price, .lyr-free { font-size: 10.5px !important; padding: 2px 6px !important; }
+.lyr-desc, .lyr-pans { display: none !important; }   /* 首页卡片精简为胶囊；详情在详情页展示 */
+.rn-content .mylist.lyr-grid { margin-bottom: 18px !important; }
+
+/* ---------- 空态 ---------- */
+.rn-empty { background: #fff; border: 1px solid var(--br-line); border-radius: 16px; padding: 60px 20px; }
+
+/* ---------- 友链视图 ---------- */
+.rn-friends-view { background: #fff; border: 1px solid var(--br-line); border-radius: 16px; padding: 20px 22px; }
+.rn-friend-card { background: #fbfcff !important; border: 1px solid #eef1f8 !important; box-shadow: none !important; }
+
+/* ---------- Banner ---------- */
+.rn-banner { border-radius: 16px !important; }
+
+/* ---------- 移动端抽屉 ---------- */
+@media (max-width: 900px) {
+  .br-topbar { padding: 0 14px; height: 56px; }
+  .br-avatar, .br-tag, .br-link { display: none; }
+  .br-search { width: 150px; }
+  .rn-app { padding-top: 56px; }
+  .rn-side { top: 64px !important; height: calc(100vh - 76px); width: 240px !important; }
+  .rn-main { margin-left: 0 !important; padding: 16px 14px 40px !important; }
+  .rn-page-title { font-size: 26px !important; }
+  .mylist.lyr-grid { grid-template-columns: repeat(2, minmax(0,1fr)) !important; }
+}
+@media (max-width: 560px) {
+  .mylist.lyr-grid { grid-template-columns: 1fr !important; }
+  .rn-menu-btn { top: 8px !important; }
+}

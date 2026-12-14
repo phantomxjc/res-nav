@@ -5,8 +5,8 @@ require __DIR__ . '/head.php';
 
 $recent = db()->query('SELECT r.*, c.name as cat FROM resources r LEFT JOIN categories c ON r.cat_id=c.id ORDER BY r.id DESC LIMIT 6')->fetchAll();
 $phpv   = phpversion();
-$mysqlv = '';
-try { $mysqlv = db()->query('SELECT VERSION()')->fetchColumn(); } catch (Exception $e) { $mysqlv = '未知'; }
+$dbVer = '';
+try { $dbVer = 'SQLite ' . db()->query('SELECT sqlite_version()')->fetchColumn(); } catch (Exception $e) { $dbVer = '未知'; }
 ?>
 <div class="row">
   <div class="col-sm-6 col-lg-3">
@@ -74,7 +74,7 @@ try { $mysqlv = db()->query('SELECT VERSION()')->fetchColumn(); } catch (Excepti
       <div class="card-header"><h4>服务器信息</h4></div>
       <ul class="list-group">
         <li class="list-group-item"><b>PHP 版本：</b><?= e($phpv) ?></li>
-        <li class="list-group-item"><b>MySQL 版本：</b><?= e($mysqlv) ?></li>
+        <li class="list-group-item"><b>数据库版本：</b><?= e($dbVer) ?></li>
         <li class="list-group-item"><b>服务器软件：</b><?= e($_SERVER['SERVER_SOFTWARE'] ?? '未知') ?></li>
         <li class="list-group-item"><b>程序：</b>资源站 PHP 版</li>
       </ul>

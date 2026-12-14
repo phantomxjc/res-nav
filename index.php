@@ -147,12 +147,28 @@ $ver = '20260904v20';
 <link rel="stylesheet" href="<?= $templatepath ?>/css/style.css?v=<?= $ver ?>">
 <link rel="stylesheet" href="<?= $templatepath ?>/css/font.css">
 <link rel="stylesheet" href="assets/site.css?v=<?= $ver ?>">
+<link rel="stylesheet" href="assets/bright.css?v=<?= $ver ?>">
 <style>
   /* 前台透明度：后台「外观与背景」里调出来的卡片 / 导航栏透明度 */
   :root { --card-alpha: <?= $card_opacity ?>; --side-alpha: <?= $side_opacity ?>; }
 </style>
 </head>
 <body>
+
+<!-- ========== 顶部导航条（明亮目录风格） ========== -->
+<header class="br-topbar">
+  <div class="br-avatar">👩🏻</div>
+  <a class="br-brand" href="index.php"><?= e($site_name) ?></a>
+  <span class="br-tag">资源站</span>
+  <div class="br-spacer"></div>
+  <a class="br-link hot" href="buy.php">会员服务</a>
+  <a class="br-link" href="index.php?view=friends">帮助中心</a>
+  <form class="br-search" action="index.php" method="get" style="width:auto">
+    <i class="mdi mdi-magnify"></i>
+    <input type="text" name="q" placeholder="搜索资源" value="<?= e($q) ?>" autocomplete="off">
+    <button class="br-search-btn" type="submit" style="border-radius:0 9px 9px 0">搜索</button>
+  </form>
+</header>
 
 <!-- ========== 自动换风景背景（按 YYYYMMDD 哈希选一张 local）+ 渐变蒙版 ========== -->
 <div class="rn-bg" id="rnBg"<?= $bgInline !== '' ? ' style="' . $bgInline . '"' : '' ?>>

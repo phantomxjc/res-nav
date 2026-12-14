@@ -9,9 +9,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($act === 'site') {
             foreach (['site_name','site_desc','site_footer','epay_api','epay_pid','epay_key'] as $k) {
                 $v = trim($_POST[$k] ?? '');
-                db()->prepare('INSERT INTO settings (k,v) VALUES (?,?) ON DUPLICATE KEY UPDATE v=VALUES(v)')->execute([$k, $v]);
+                db()->prepare('INSERT OR REPLACE INTO settings (k,v) VALUES (?,?)')->execute([$k, $v]);
             }
-            db()->prepare('INSERT INTO settings (k,v) VALUES (?,?) ON DUPLICATE KEY UPDATE v=VALUES(v)')
+            db()->prepare('INSERT OR REPLACE INTO settings (k,v) VALUES (?,?)')
                 ->execute(['epay_enabled', isset($_POST['epay_enabled']) ? '1' : '0']);
             $msg = ['ok', '站点设置已保存'];
         } elseif ($act === 'pwd') {
