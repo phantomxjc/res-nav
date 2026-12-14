@@ -167,20 +167,15 @@ docker compose -f docker-compose.prod.yml up -d
 > 若你 fork 了仓库想用自己的镜像，在 `.env` 里把 `RES_NAV_IMAGE` 改成 `ghcr.io/<你的用户名>/res-nav:latest` 即可覆盖默认值。
 
 ### 方式二：纯 docker run（不依赖 compose 文件）
-镜像本身不依赖 compose，把环境变量和卷直接写在命令里即可，效果完全一样：
+镜像本身不依赖 compose，把环境变量和卷直接写在命令里即可，效果完全一样。
+
+> ⚠️ 请**整条复制下面这一行**（已写成单行）。多行命令里的 `\` 换行在聊天/网页复制时容易丢失，残留的 `\ ` 会让 Docker 报 `invalid reference format`。
 
 ```bash
-docker run -d \
-  --name resnav-web \
-  --restart unless-stopped \
-  -p 8080:80 \
-  -e ADMIN_USER=admin \
-  -e ADMIN_PASS=改成强密码 \
-  -e SITE_NAME=我的资源站 \
-  -e AUTO_INSTALL=1 \
-  -v resnav_data:/var/www/html/data \
-  ghcr.io/phantomxjc/res-nav:latest
+docker run -d --name resnav-web --restart unless-stopped -p 8080:80 -e ADMIN_USER=admin -e 'ADMIN_PASS=改成强密码' -e 'SITE_NAME=我的资源站' -e AUTO_INSTALL=1 -v resnav_data:/var/www/html/data ghcr.io/phantomxjc/res-nav:latest
 ```
+
+> 密码 / 站点名用单引号包住，可含 `@`、中文等特殊字符；改端口只改 `-p` 左边数字（如 `-p 9000:80`）。
 
 参数说明：
 - `-p 8080:80`：宿主 8080 → 容器 80；改左边数字即可换端口（如 `-p 9000:80`）。
